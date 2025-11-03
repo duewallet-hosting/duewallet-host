@@ -1,0 +1,51 @@
+version: "3.9"
+
+services:
+  db:
+    image: mariadb:10.6
+    container_name: db_site1
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: ${DB_NAME}
+      MYSQL_USER: ${DB_USER}
+      MYSQL_PASSWORD: ${DB_PASSWORD}
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD}
+    volumes:
+      - ../../data/site1/mysql:/var/lib/mysql
+    networks:
+      - local-hosting_proxy
+      - site1_net
+
+  wordpress:
+    image: wordpress:php8.1-apache
+    container_name: wp_site1
+    depends_on:
+      - db
+    restart: unless-stopped
+    environment:
+      WORDPRESS_DB_HOST: db:3306
+      WORDPRESS_DB_NAME: ${DB_NAME}
+      WORDPRESS_DB_USER: ${DB_USER}
+      WORDPRESS_DB_PASSWORD: ${DB_PASSWORD}
+    volumes:
+      - ../../data/site1/html:/var/www/html
+    ports:
+      - "8080:80"
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.site1.rule=Host(`${SITE_DOMAIN}`)"
+      - "traefik.http.routers.site1.entrypoints=websecure"
+      - "traefik.http.routers.site1.tls=true"
+      - "traefik.http.services.site1.loadbalancer.server.port=80"
+      - "traefik.docker.network=local-hosting_proxy"
+    networks:
+      - local-hosting_proxy
+      - site1_net
+
+
+networks:
+  local-hosting_proxy:
+    external: true
+  site1_net:
+    driver: bridge
+
